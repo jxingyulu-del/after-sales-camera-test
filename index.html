@@ -46,7 +46,7 @@ td:first-child { color: var(--muted); width: 40%; }
 </style>
 </head>
 <body>
-<h1>售后平台 · 真机测试页</h1>
+<h1>售后平台 · 真机测试页 <span style="font-size:13px;color:var(--muted);font-weight:400">v1.1</span></h1>
 <div class="sub">检查手机网页（尤其是在微信里打开）能不能现拍照片、录像、取定位、扫码。<br>照片、视频和定位只在这台手机上处理，不上传到任何地方。第一次使用摄像头或定位时会弹出授权，请点“允许”。</div>
 
 <div class="card">
@@ -79,6 +79,7 @@ td:first-child { color: var(--muted); width: 40%; }
   </div>
   <div class="stage hidden" id="v-stage"><video class="preview" id="v-video" playsinline muted autoplay></video><div class="timer" id="v-timer"></div></div>
   <video class="clip hidden" id="v-clip" controls playsinline></video>
+  <label class="chk hidden" id="v-play-wrap"><input type="checkbox" id="v-play"> 点播放后能看到刚录的画面</label>
   <div class="out" id="v-out"></div>
 </div>
 
@@ -126,6 +127,7 @@ td:first-child { color: var(--muted); width: 40%; }
 (function () {
   'use strict';
 
+  var VERSION = 'v1.1';
   var ZXING_LOCAL = 'vendor/zxing-library-0.21.3.min.js';
   var ZXING_CDN = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
 
@@ -355,14 +357,19 @@ td:first-child { color: var(--muted); width: 40%; }
           var type = rec.mimeType || mt || 'video/未知';
           var blob = new Blob(chunks, { type: type });
           if (!blob.size) { fail2('录到的视频是空的'); return; }
+          var t2 = { ok: true, mime: type, bytes: blob.size, secs: secs, audio: withAudio, hash: '计算中', playable: null };
+          R.t2 = t2;
           var clip = $('v-clip');
-          clip.onloadeddata = function () { if (R.t2) { R.t2.playable = true; renderReport(); } };
-          clip.onerror = function () { if (R.t2) { R.t2.playable = false; renderReport(); } };
+          clip.onloadeddata = function () { t2.playable = true; renderReport(); };
+          clip.onerror = function () { t2.playable = false; renderReport(); };
+          clip.preload = 'metadata';
           clip.src = URL.createObjectURL(blob);
-          show('v-clip');
+          try { clip.load(); } catch (e) { /* 部分环境不需要手动加载 */ }
+          show('v-clip'); show('v-play-wrap'); $('v-play').checked = false;
+          renderReport();
           fingerprint(blob).then(function (hx) {
-            R.t2 = { ok: true, mime: type, bytes: blob.size, secs: secs, audio: withAudio, hash: hx, playable: null };
-            $('v-out').innerHTML = '录像成功：<b>' + escapeHtml(type) + '</b>，约 ' + secs.toFixed(1) + ' 秒，' + kb(blob.size) + '，文件指纹 ' + hx + '<br>请点上面的播放键，确认能回放。';
+            t2.hash = hx;
+            $('v-out').innerHTML = '录像成功：<b>' + escapeHtml(type) + '</b>，约 ' + secs.toFixed(1) + ' 秒，' + kb(blob.size) + '，文件指纹 ' + hx + '<br>请点上面的播放键，能看到画面就勾选“点播放后能看到刚录的画面”。';
             badge('b2', 'ok', '录到了');
             $('v-start').disabled = false; $('v-stop').disabled = true;
             renderReport();
@@ -397,7 +404,8 @@ td:first-child { color: var(--muted); width: 40%; }
     }, function (e) {
       var why = { 1: '被拒绝授权', 2: '拿不到位置（信号或系统定位服务问题）', 3: '超时' }[e.code] || '未知原因';
       R.t3 = { ok: false, err: why + '｜code ' + e.code + (e.message ? ': ' + e.message : '') };
-      $('g-out').innerHTML = '没拿到定位：<b>' + escapeHtml(R.t3.err) + '</b><br>页面其他功能照常可用，这就是正式平台要的效果（定位只作参考）。';
+      var guide = e.code === 1 ? '<br>如果是想测允许的情况：iPhone 到 设置 → 微信（或 Safari）→ 位置，选“使用 App 期间”；安卓到 设置 → 应用 → 微信（或浏览器）→ 权限 → 位置 → 允许。改完关掉这个页面重新打开，再点“获取定位”并点允许。' : '';
+      $('g-out').innerHTML = '没拿到定位：<b>' + escapeHtml(R.t3.err) + '</b><br>页面其他功能照常可用，这就是正式平台要的效果（定位只作参考）。' + guide;
       badge('b3', 'bad', '没拿到');
       renderReport();
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
@@ -532,7 +540,8 @@ td:first-child { color: var(--muted); width: 40%; }
   function line2() {
     var t = R.t2; if (!t) return '未测';
     if (!t.ok) return '❌ ' + t.err;
-    return '✅ ' + t.mime + '，约 ' + t.secs.toFixed(1) + ' 秒，' + kb(t.bytes) + '，录声音：' + yn(t.audio) + '；能回放：' + (t.playable === true ? '是' : t.playable === false ? '否' : '未确认');
+    var play = $('v-play').checked ? '是（测试人确认）' : (t.playable === true ? '能加载（自动检测，测试人未勾选）' : t.playable === false ? '否（加载失败）' : '未确认');
+    return '✅ ' + t.mime + '，约 ' + t.secs.toFixed(1) + ' 秒，' + kb(t.bytes) + '，录声音：' + yn(t.audio) + '；能回放：' + play;
   }
   function line3() {
     var t = R.t3; if (!t) return '未测';
@@ -542,7 +551,7 @@ td:first-child { color: var(--muted); width: 40%; }
   function line4() {
     var t = R.t4; if (!t) return '未测';
     if (!t.ok) return '❌ ' + t.err + (t.engine ? '（' + t.engine + '）' : '');
-    return '✅ ' + t.engine + '：' + Object.keys(t.found).map(function (k) { return k + ' ' + (t.found[k].ms / 1000).toFixed(1) + ' 秒'; }).join('；');
+    return '✅ ' + t.engine + '：' + Object.keys(t.found).map(function (k) { return k + '（含对准约 ' + (t.found[k].ms / 1000).toFixed(1) + ' 秒）'; }).join('；');
   }
   function line5() {
     var t = R.t5; if (!t) return '未测';
@@ -553,7 +562,7 @@ td:first-child { color: var(--muted); width: 40%; }
   }
   function renderReport() {
     var L = [];
-    L.push('【售后平台 · 真机测试报告】编号 ' + testId + '  ' + fmtTime(new Date()));
+    L.push('【售后平台 · 真机测试报告】' + VERSION + ' 编号 ' + testId + '  ' + fmtTime(new Date()));
     L.push('手机：' + ($('device').value || '（未填）'));
     L.push('环境：' + R.env.summary + '｜网络 ' + R.env.conn);
     L.push('接口：HTTPS 安全环境 ' + yn(R.env.secure) + '｜摄像头 ' + yn(R.env.gum) + '｜录像 ' + yn(R.env.mr) + '（' + R.env.mrTypes + '）｜定位 ' + yn(R.env.geo) + '｜系统扫码 ' + yn(R.env.bd) + '｜文件指纹 ' + yn(R.env.subtle));
@@ -567,16 +576,18 @@ td:first-child { color: var(--muted); width: 40%; }
     $('report').value = L.join('\n');
   }
   $('device').oninput = renderReport;
+  $('v-play').onchange = renderReport;
   $('r-copy').onclick = function () {
     renderReport();
     var text = $('report').value;
-    var done = function () { $('r-out').textContent = '已复制，粘贴发回即可。'; };
+    var remind = $('device').value ? '' : '（还没填手机型号：请在最上面补填后再复制一次）';
+    var done = function () { $('r-out').textContent = '已复制，粘贴发回即可。' + remind; };
     var fallback = function () {
       var ta = $('report'); ta.removeAttribute('readonly'); ta.focus(); ta.select();
       try { ta.setSelectionRange(0, text.length); } catch (e) { /* 部分环境不支持 */ }
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       ta.setAttribute('readonly', 'readonly');
-      $('r-out').textContent = ok ? '已复制，粘贴发回即可。' : '自动复制没成功，请长按文字框全选后复制。';
+      $('r-out').textContent = (ok ? '已复制，粘贴发回即可。' : '自动复制没成功，请长按文字框全选后复制。') + remind;
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
