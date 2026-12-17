@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>售后平台 · 真机测试页</title>
+<style>
+:root {
+  --bg: #f5f6f8; --card: #ffffff; --text: #1d2129; --muted: #6b7280; --line: #e5e7eb;
+  --primary: #1f6feb; --ok: #16a34a; --bad: #dc2626; --warn: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1115; --card: #181b21; --text: #e5e7eb; --muted: #9ca3af; --line: #2a2f37; --primary: #4c8dff; --ok: #4ade80; --bad: #f87171; --warn: #fbbf24; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; padding: 12px 16px 48px; }
+h1 { font-size: 20px; margin: 6px 0 2px; }
+.sub { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+.card h2 { font-size: 17px; margin: 0 0 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.badge { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--line); color: var(--muted); white-space: nowrap; }
+.badge.ok { background: rgba(22,163,74,.14); color: var(--ok); }
+.badge.bad { background: rgba(220,38,38,.14); color: var(--bad); }
+.badge.warn { background: rgba(217,119,6,.16); color: var(--warn); }
+.hint { font-size: 14px; color: var(--muted); }
+button { appearance: none; -webkit-appearance: none; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font-size: 16px; padding: 11px 14px; margin: 8px 8px 0 0; min-height: 44px; }
+button.secondary { background: var(--line); color: var(--text); }
+button:disabled { opacity: .45; }
+.row { display: flex; flex-wrap: wrap; align-items: center; }
+.stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; margin-top: 10px; }
+video.preview { width: 100%; display: block; max-height: 60vh; object-fit: contain; background: #000; }
+.code { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: 18px; font-weight: 700; padding: 4px 9px; border-radius: 6px; letter-spacing: 2px; }
+.timer { position: absolute; right: 8px; top: 8px; background: rgba(220,38,38,.85); color: #fff; font-size: 16px; font-weight: 700; padding: 4px 9px; border-radius: 6px; }
+.out { font-size: 14px; color: var(--muted); margin-top: 8px; word-break: break-all; }
+.out b { color: var(--text); }
+img.shot, video.clip { width: 100%; border-radius: 8px; margin-top: 10px; display: block; background: #000; }
+label.chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; }
+label.chk input { width: 20px; height: 20px; }
+.radios { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; font-size: 15px; }
+input[type=text] { width: 100%; font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+textarea { width: 100%; min-height: 240px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); color: var(--text); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+td { border-bottom: 1px solid var(--line); padding: 5px 2px; vertical-align: top; word-break: break-all; }
+td:first-child { color: var(--muted); width: 40%; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<h1>售后平台 · 真机测试页</h1>
+<div class="sub">检查手机网页（尤其是在微信里打开）能不能现拍照片、录像、取定位、扫码。<br>照片、视频和定位只在这台手机上处理，不上传到任何地方。第一次使用摄像头或定位时会弹出授权，请点“允许”。</div>
+
+<div class="card">
+  <h2>第 0 步 · 这台手机 <span class="badge" id="b0">检测中</span></h2>
+  <input type="text" id="device" placeholder="填手机型号，例如：iPhone 13、华为 Mate 40">
+  <table id="envTable"></table>
+</div>
+
+<div class="card">
+  <h2>测试一 · 页面内拍照 <span class="badge" id="b1">未测</span></h2>
+  <div class="hint">点“打开摄像头”，对准一段小字（比如药盒说明书），再点“拍照”。左上角的 4 位校验码要一起拍进画面。</div>
+  <div class="row">
+    <button id="p-open">打开摄像头</button>
+    <button id="p-shot" disabled>拍照</button>
+    <button id="p-close" class="secondary" disabled>关闭摄像头</button>
+  </div>
+  <div class="stage hidden" id="p-stage"><video class="preview" id="p-video" playsinline muted autoplay></video><div class="code" id="p-code"></div></div>
+  <img class="shot hidden" id="p-img" alt="拍到的照片">
+  <label class="chk hidden" id="p-clear-wrap"><input type="checkbox" id="p-clear"> 照片里的小字能看清</label>
+  <div class="out" id="p-out"></div>
+</div>
+
+<div class="card">
+  <h2>测试二 · 页面内录像 <span class="badge" id="b2">未测</span></h2>
+  <div class="hint">对准任意物体，点“开始录像”，10 秒后自动停止，然后点回放看看。</div>
+  <label class="chk"><input type="checkbox" id="v-audio"> 同时录声音（会多弹一次麦克风授权）</label>
+  <div class="row">
+    <button id="v-start">开始录像（10 秒）</button>
+    <button id="v-stop" class="secondary" disabled>提前停止</button>
+  </div>
+  <div class="stage hidden" id="v-stage"><video class="preview" id="v-video" playsinline muted autoplay></video><div class="timer" id="v-timer"></div></div>
+  <video class="clip hidden" id="v-clip" controls playsinline></video>
+  <div class="out" id="v-out"></div>
+</div>
+
+<div class="card">
+  <h2>测试三 · 定位 <span class="badge" id="b3">未测</span></h2>
+  <div class="hint">点“获取定位”，按提示允许。也可以故意点“不允许”，看页面是否还能继续用（正式平台里定位只作参考，不挡报修）。</div>
+  <div class="row"><button id="g-start">获取定位</button></div>
+  <div class="out" id="g-out"></div>
+</div>
+
+<div class="card">
+  <h2>测试四 · 页面内扫码 <span class="badge" id="b4">未测</span></h2>
+  <div class="hint">点“开始扫码”，对准任意二维码，再试一个商品条码（饮料瓶、药盒上都有）。对应正式平台里技师扫配件流水号、扫设备码。</div>
+  <div class="row">
+    <button id="s-start">开始扫码</button>
+    <button id="s-stop" class="secondary" disabled>停止</button>
+  </div>
+  <div class="stage hidden" id="s-stage"><video class="preview" id="s-video" playsinline muted autoplay></video></div>
+  <div class="out" id="s-out"></div>
+</div>
+
+<div class="card">
+  <h2>测试五 · 系统选文件按钮 <span class="badge" id="b5">未测</span></h2>
+  <div class="hint">点下面的按钮，看手机弹出了什么（直接进相机，还是出现“照片图库 / 从相册选择”）。拍一张或选一张都行，然后回答下面的问题。</div>
+  <div class="row"><button id="f-btn" class="secondary">打开系统选文件</button></div>
+  <input type="file" id="f-in" accept="image/*" capture="environment" class="hidden">
+  <div class="radios" id="f-q">
+    <span>弹出时：</span>
+    <label><input type="radio" name="fq" value="直接进相机，没有相册选项"> 直接进相机，没有相册选项</label>
+    <label><input type="radio" name="fq" value="出现了从相册选择的选项"> 出现了从相册选择的选项</label>
+    <label><input type="radio" name="fq" value="什么都没弹出"> 什么都没弹出</label>
+  </div>
+  <div class="out" id="f-out"></div>
+</div>
+
+<div class="card">
+  <h2>测试报告 <span class="badge" id="b9">随测随更新</span></h2>
+  <div class="hint">全部测完后点“复制报告”，粘贴发回。报告里没有定位坐标。复制不了就长按下面的文字框，全选后复制。</div>
+  <div class="row"><button id="r-copy">复制报告</button></div>
+  <textarea id="report" readonly></textarea>
+  <div class="out" id="r-out"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var ZXING_LOCAL = 'vendor/zxing-library-0.21.3.min.js';
+  var ZXING_CDN = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
+
+  var R = { env: {}, t1: null, t2: null, t3: null, t4: null, t5: null, errors: [] };
+  var testId = rand(6);
+  var activeStream = null;
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) { $(id).classList.remove('hidden'); }
+  function hide(id) { $(id).classList.add('hidden'); }
+  function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function rand(n) {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '', i;
+    var c = window.crypto || window.msCrypto;
+    if (c && c.getRandomValues) {
+      var a = new Uint32Array(n); c.getRandomValues(a);
+      for (i = 0; i < n; i++) out += chars.charAt(a[i] % chars.length);
+    } else {
+      for (i = 0; i < n; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return out;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtTime(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.round(n / 1024) + ' KB'; }
+  function yn(b) { return b ? '是' : '否'; }
+  function badge(id, cls, text) { var b = $(id); b.className = 'badge' + (cls ? ' ' + cls : ''); b.textContent = text; }
+  function escapeHtml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function errText(e) {
+    if (!e) return '未知错误';
+    var name = e.name || '';
+    var msg = e.message || String(e);
+    var map = {
+      NotAllowedError: '被拒绝授权（没点允许，或微信、系统没给权限）',
+      PermissionDeniedError: '被拒绝授权',
+      SecurityError: '安全限制（可能不是 HTTPS，或被内置浏览器禁止）',
+      NotFoundError: '找不到摄像头或麦克风',
+      DevicesNotFoundError: '找不到摄像头或麦克风',
+      NotReadableError: '摄像头被别的应用占用，或读取失败',
+      TrackStartError: '摄像头被别的应用占用，或读取失败',
+      OverconstrainedError: '摄像头满足不了要求的分辨率',
+      AbortError: '被中断',
+      TypeError: '接口不可用'
+    };
+    return (map[name] ? map[name] + '｜' : '') + (name ? name + ': ' : '') + msg;
+  }
+
+  function blobToArrayBuffer(blob) {
+    if (blob.arrayBuffer) return blob.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(fr.error); };
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+  function fingerprint(blob) {
+    if (!(window.crypto && crypto.subtle)) return Promise.resolve('（本环境算不了文件指纹）');
+    return blobToArrayBuffer(blob).then(function (buf) {
+      return crypto.subtle.digest('SHA-256', buf);
+    }).then(function (h) {
+      var hex = Array.prototype.map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      return hex.slice(0, 16) + '…';
+    }).catch(function () { return '（文件指纹计算失败）'; });
+  }
+
+  function hasGUM() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+  function stopStream(s) {
+    if (!s) return;
+    s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 已停止 */ } });
+    if (activeStream === s) activeStream = null;
+  }
+  function stopActive() { if (activeStream) stopStream(activeStream); }
+  function openCamera(opts) {
+    stopActive();
+    return navigator.mediaDevices.getUserMedia(opts).then(function (s) { activeStream = s; return s; });
+  }
+  function trackInfo(s) {
+    var t = s.getVideoTracks()[0];
+    if (!t) return '';
+    var st = t.getSettings ? t.getSettings() : {};
+    var parts = [];
+    if (st.facingMode) parts.push('朝向 ' + (st.facingMode === 'environment' ? '后置' : st.facingMode === 'user' ? '前置' : st.facingMode));
+    if (st.width && st.height) parts.push(st.width + '×' + st.height);
+    if (st.frameRate) parts.push(Math.round(st.frameRate) + ' 帧/秒');
+    return parts.join('，');
+  }
+  function waitFirstFrame(v) {
+    return new Promise(function (resolve, reject) {
+      var t0 = Date.now();
+      (function poll() {
+        if (v.videoWidth > 0 && v.readyState >= 2) { resolve(); return; }
+        if (Date.now() - t0 > 10000) { reject(new Error('10 秒内没有出画面')); return; }
+        setTimeout(poll, 100);
+      })();
+    });
+  }
+  function attach(videoEl, stream) {
+    videoEl.srcObject = stream;
+    var p = videoEl.play();
+    if (p && p.catch) p.catch(function () { /* 部分环境要求用户再点一次，画面会在 loadedmetadata 后出现 */ });
+  }
+
+  /* ---------- 第 0 步：环境 ---------- */
+  function detectEnv() {
+    var ua = navigator.userAgent || '';
+    var wx = ua.match(/MicroMessenger\/([\d.]+)/i);
+    var ios = ua.match(/(?:iPhone|iPad|iPod).*? OS (\d+)_(\d+)/i);
+    var andr = ua.match(/Android ([\d.]+)/i);
+    var xweb = ua.match(/XWEB\/(\d+)/i);
+    var tbs = ua.match(/TBS\/(\d+)/i);
+    var chrome = ua.match(/Chrome\/([\d.]+)/i);
+    var os = ios ? 'iOS ' + ios[1] + '.' + ios[2] : (andr ? 'Android ' + andr[1] : '其他系统');
+    var where = wx ? '微信内置浏览器 ' + wx[1] : (/QQ\//i.test(ua) ? 'QQ 内置浏览器' : (/wxwork/i.test(ua) ? '企业微信' : (/DingTalk/i.test(ua) ? '钉钉' : '系统浏览器或其他')));
+    var kernel = xweb ? 'XWEB ' + xweb[1] : (tbs ? 'TBS ' + tbs[1] : (chrome ? 'Chrome ' + chrome[1].split('.')[0] : (ios ? 'WebKit' : '未知')));
+    var types = [];
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported) {
+      ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].forEach(function (t) { if (MediaRecorder.isTypeSupported(t)) types.push(t); });
+    }
+    var conn = navigator.connection && navigator.connection.effectiveType ? navigator.connection.effectiveType : '未知';
+    R.env = {
+      os: os, where: where, kernel: kernel, conn: conn,
+      secure: !!window.isSecureContext,
+      gum: hasGUM(),
+      mr: typeof MediaRecorder !== 'undefined',
+      mrTypes: types.length ? types.join('、') : (typeof MediaRecorder !== 'undefined' ? '接口在，但不报告支持格式' : '—'),
+      geo: 'geolocation' in navigator,
+      subtle: !!(window.crypto && crypto.subtle),
+      bd: 'BarcodeDetector' in window,
+      ua: ua
+    };
+    R.env.summary = os + '｜' + where + '｜内核 ' + kernel;
+    var rows = [
+      ['系统', os], ['打开方式', where], ['浏览器内核', kernel], ['网络', conn],
+      ['HTTPS 安全环境', yn(R.env.secure)], ['页面内摄像头接口', yn(R.env.gum)],
+      ['页面内录像接口', yn(R.env.mr)], ['录像支持格式', R.env.mrTypes],
+      ['定位接口', yn(R.env.geo)], ['文件指纹接口', yn(R.env.subtle)],
+      ['系统自带扫码接口', yn(R.env.bd)], ['测试编号', testId]
+    ];
+    $('envTable').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + escapeHtml(r[1]) + '</td></tr>'; }).join('');
+    if (!R.env.secure) badge('b0', 'bad', '不是 HTTPS');
+    else if (!R.env.gum) badge('b0', 'bad', '没有摄像头接口');
+    else badge('b0', 'ok', '基础接口都在');
+  }
+
+  /* ---------- 测试一：页面内拍照 ---------- */
+  var pCode = '';
+  function fail1(msg) { R.t1 = { ok: false, err: msg }; $('p-out').innerHTML = '失败：<b>' + escapeHtml(msg) + '</b>'; badge('b1', 'bad', '失败'); renderReport(); }
+  $('p-open').onclick = function () {
+    if (!hasGUM()) { fail1('本环境没有页面内摄像头接口（getUserMedia）'); return; }
+    var t0 = now();
+    badge('b1', 'warn', '请求摄像头…');
+    openCamera({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(function (s) {
+      var v = $('p-video');
+      show('p-stage');
+      pCode = rand(4);
+      $('p-code').textContent = '校验码 ' + pCode;
+      attach(v, s);
+      return waitFirstFrame(v).then(function () {
+        R.t1 = { ok: null, firstFrameMs: Math.round(now() - t0), w: v.videoWidth, h: v.videoHeight, track: trackInfo(s) };
+        $('p-shot').disabled = false; $('p-close').disabled = false;
+        $('p-out').innerHTML = '取景正常：<b>' + v.videoWidth + '×' + v.videoHeight + '</b>，出画面用了 ' + R.t1.firstFrameMs + ' 毫秒（' + escapeHtml(R.t1.track) + '）';
+        badge('b1', 'warn', '已取景，请拍照');
+        renderReport();
+      });
+    }).catch(function (e) { fail1(errText(e)); });
+  };
+  $('p-shot').onclick = function () {
+    var v = $('p-video'), w = v.videoWidth, h = v.videoHeight;
+    if (!w) { fail1('拍照时没有画面'); return; }
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d');
+    x.drawImage(v, 0, 0, w, h);
+    var fs = Math.max(18, Math.round(w / 48));
+    x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, h - fs * 2.2, w, fs * 2.2);
+    x.fillStyle = '#ffffff'; x.font = fs + 'px sans-serif';
+    x.fillText('测试水印（正式版用服务器时间）' + fmtTime(new Date()) + ' · 校验码 ' + pCode + ' · 编号 ' + testId, fs * 0.6, h - fs * 0.75);
+    if (!c.toBlob) { fail1('本环境不支持把画面存成图片（canvas.toBlob）'); return; }
+    c.toBlob(function (b) {
+      if (!b) { fail1('照片生成失败'); return; }
+      $('p-img').src = URL.createObjectURL(b);
+      show('p-img'); show('p-clear-wrap');
+      fingerprint(b).then(function (hx) {
+        R.t1.ok = true; R.t1.bytes = b.size; R.t1.hash = hx;
+        $('p-out').innerHTML = '拍照成功：<b>' + w + '×' + h + '</b>，' + kb(b.size) + '，文件指纹 ' + hx + '<br>请看照片底部有没有水印，并勾选上面的“小字能看清”（看不清就不勾）。';
+        badge('b1', 'ok', '拍到了');
+        renderReport();
+      });
+    }, 'image/jpeg', 0.85);
+  };
+  $('p-close').onclick = function () { stopActive(); hide('p-stage'); $('p-shot').disabled = true; $('p-close').disabled = true; };
+  $('p-clear').onchange = renderReport;
+
+  /* ---------- 测试二：页面内录像 ---------- */
+  var recorder = null, recTimer = null, recStart = 0;
+  function fail2(msg) { R.t2 = { ok: false, err: msg }; $('v-out').innerHTML = '失败：<b>' + escapeHtml(msg) + '</b>'; badge('b2', 'bad', '失败'); $('v-start').disabled = false; $('v-stop').disabled = true; renderReport(); }
+  function pickMime() {
+    if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+    var list = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    for (var i = 0; i < list.length; i++) { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; }
+    return '';
+  }
+  $('v-start').onclick = function () {
+    if (!hasGUM()) { fail2('本环境没有页面内摄像头接口（getUserMedia）'); return; }
+    if (typeof MediaRecorder === 'undefined') { fail2('本环境没有页面内录像接口（MediaRecorder）'); return; }
+    var withAudio = $('v-audio').checked;
+    $('v-start').disabled = true;
+    badge('b2', 'warn', '请求摄像头…');
+    openCamera({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: withAudio }).then(function (s) {
+      var v = $('v-video');
+      show('v-stage'); hide('v-clip');
+      attach(v, s);
+      return waitFirstFrame(v).then(function () {
+        var mt = pickMime();
+        var rec;
+        try { rec = mt ? new MediaRecorder(s, { mimeType: mt, videoBitsPerSecond: 2500000 }) : new MediaRecorder(s); }
+        catch (e) { try { rec = new MediaRecorder(s); } catch (e2) { stopStream(s); fail2(errText(e2)); return; } }
+        recorder = rec;
+        var chunks = [];
+        rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+        rec.onerror = function (ev) { fail2(errText(ev.error || ev)); };
+        rec.onstop = function () {
+          clearInterval(recTimer);
+          var secs = (now() - recStart) / 1000;
+          stopStream(s); hide('v-stage');
+          var type = rec.mimeType || mt || 'video/未知';
+          var blob = new Blob(chunks, { type: type });
+          if (!blob.size) { fail2('录到的视频是空的'); return; }
+          var clip = $('v-clip');
+          clip.onloadeddata = function () { if (R.t2) { R.t2.playable = true; renderReport(); } };
+          clip.onerror = function () { if (R.t2) { R.t2.playable = false; renderReport(); } };
+          clip.src = URL.createObjectURL(blob);
+          show('v-clip');
+          fingerprint(blob).then(function (hx) {
+            R.t2 = { ok: true, mime: type, bytes: blob.size, secs: secs, audio: withAudio, hash: hx, playable: null };
+            $('v-out').innerHTML = '录像成功：<b>' + escapeHtml(type) + '</b>，约 ' + secs.toFixed(1) + ' 秒，' + kb(blob.size) + '，文件指纹 ' + hx + '<br>请点上面的播放键，确认能回放。';
+            badge('b2', 'ok', '录到了');
+            $('v-start').disabled = false; $('v-stop').disabled = true;
+            renderReport();
+          });
+        };
+        rec.start(1000);
+        recStart = now();
+        $('v-stop').disabled = false;
+        badge('b2', 'warn', '录像中');
+        recTimer = setInterval(function () {
+          var left = Math.max(0, 10 - Math.floor((now() - recStart) / 1000));
+          $('v-timer').textContent = '录像中 ' + left + ' 秒';
+          if (left <= 0 && rec.state === 'recording') rec.stop();
+        }, 250);
+      });
+    }).catch(function (e) { fail2(errText(e)); });
+  };
+  $('v-stop').onclick = function () { if (recorder && recorder.state === 'recording') recorder.stop(); };
+
+  /* ---------- 测试三：定位 ---------- */
+  $('g-start').onclick = function () {
+    if (!('geolocation' in navigator)) { R.t3 = { ok: false, err: '本环境没有定位接口' }; $('g-out').innerHTML = '失败：<b>本环境没有定位接口</b>'; badge('b3', 'bad', '失败'); renderReport(); return; }
+    var t0 = now();
+    badge('b3', 'warn', '定位中…');
+    $('g-out').textContent = '正在获取定位，最多等 20 秒…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var ms = Math.round(now() - t0), acc = Math.round(pos.coords.accuracy);
+      R.t3 = { ok: true, ms: ms, acc: acc };
+      $('g-out').innerHTML = '拿到定位：精度约 <b>' + acc + ' 米</b>，耗时 ' + (ms / 1000).toFixed(1) + ' 秒<br>坐标（只显示在这台手机上，不进报告）：' + pos.coords.latitude.toFixed(5) + ', ' + pos.coords.longitude.toFixed(5);
+      badge('b3', acc <= 100 ? 'ok' : 'warn', acc <= 100 ? '拿到了' : '拿到了，精度偏低');
+      renderReport();
+    }, function (e) {
+      var why = { 1: '被拒绝授权', 2: '拿不到位置（信号或系统定位服务问题）', 3: '超时' }[e.code] || '未知原因';
+      R.t3 = { ok: false, err: why + '｜code ' + e.code + (e.message ? ': ' + e.message : '') };
+      $('g-out').innerHTML = '没拿到定位：<b>' + escapeHtml(R.t3.err) + '</b><br>页面其他功能照常可用，这就是正式平台要的效果（定位只作参考）。';
+      badge('b3', 'bad', '没拿到');
+      renderReport();
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  };
+
+  /* ---------- 测试四：页面内扫码 ---------- */
+  var scanning = false, scanFound = {}, scanT0 = 0, scanEngine = '';
+  function fail4(msg) { R.t4 = { ok: false, err: msg, engine: scanEngine }; $('s-out').innerHTML = '失败：<b>' + escapeHtml(msg) + '</b>'; badge('b4', 'bad', '失败'); stopScan(); renderReport(); }
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var el = document.createElement('script');
+      el.src = src; el.async = true; el.crossOrigin = 'anonymous';
+      var timer = setTimeout(function () { reject(new Error('加载超时：' + src)); }, 12000);
+      el.onload = function () { clearTimeout(timer); resolve(); };
+      el.onerror = function () { clearTimeout(timer); reject(new Error('加载失败：' + src)); };
+      document.head.appendChild(el);
+    });
+  }
+  function getEngine() {
+    if ('BarcodeDetector' in window) {
+      var formats = ['qr_code', 'ean_13', 'ean_8', 'code_128', 'code_39', 'data_matrix', 'upc_a', 'upc_e', 'itf'];
+      var p = window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : Promise.resolve(formats);
+      return p.then(function (supported) {
+        var use = formats.filter(function (f) { return supported.indexOf(f) >= 0; });
+        if (!use.length) throw new Error('系统扫码接口不支持常见码制');
+        var det = new window.BarcodeDetector({ formats: use });
+        scanEngine = '系统自带扫码接口';
+        return function (video) {
+          return det.detect(video).then(function (codes) {
+            return codes.length ? { text: codes[0].rawValue, format: codes[0].format } : null;
+          });
+        };
+      });
+    }
+    var ready = window.ZXing ? Promise.resolve('已加载')
+      : loadScript(ZXING_LOCAL).then(function () { return '本站自带'; }, function () { return loadScript(ZXING_CDN).then(function () { return '境外 CDN（unpkg）'; }); });
+    return ready.then(function (source) {
+      var Z = window.ZXing;
+      if (!Z || !Z.MultiFormatReader || !Z.HTMLCanvasElementLuminanceSource || !Z.HybridBinarizer || !Z.BinaryBitmap) throw new Error('扫码库加载了，但接口对不上');
+      scanEngine = 'ZXing 扫码库（' + source + '）';
+      var reader = new Z.MultiFormatReader();
+      var hints = new Map();
+      hints.set(Z.DecodeHintType.TRY_HARDER, true);
+      hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.DATA_MATRIX, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.ITF]);
+      reader.setHints(hints);
+      var canvas = document.createElement('canvas');
+      return function (video) {
+        var vw = video.videoWidth, vh = video.videoHeight;
+        if (!vw) return Promise.resolve(null);
+        var scale = Math.min(1, 960 / vw);
+        canvas.width = Math.round(vw * scale); canvas.height = Math.round(vh * scale);
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        try {
+          var bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
+          var res = reader.decodeWithState(bmp);
+          return Promise.resolve({ text: res.getText(), format: String(Z.BarcodeFormat[res.getBarcodeFormat()] || res.getBarcodeFormat()) });
+        } catch (e) {
+          return Promise.resolve(null);
+        }
+      };
+    });
+  }
+  function stopScan() { scanning = false; stopActive(); hide('s-stage'); $('s-start').disabled = false; $('s-stop').disabled = true; }
+  $('s-start').onclick = function () {
+    if (!hasGUM()) { fail4('本环境没有页面内摄像头接口（getUserMedia）'); return; }
+    $('s-start').disabled = true;
+    badge('b4', 'warn', '准备扫码…');
+    $('s-out').textContent = '正在准备扫码…';
+    getEngine().then(function (decode) {
+      return openCamera({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
+        var v = $('s-video');
+        show('s-stage'); attach(v, s);
+        return waitFirstFrame(v).then(function () {
+          scanning = true; scanT0 = now();
+          $('s-stop').disabled = false;
+          $('s-out').innerHTML = '用的是：<b>' + escapeHtml(scanEngine) + '</b>。请对准二维码或条码…';
+          badge('b4', 'warn', '扫码中');
+          (function loop() {
+            if (!scanning) return;
+            decode(v).then(function (r) {
+              if (r && r.text && !scanFound[r.format]) {
+                scanFound[r.format] = { text: r.text, ms: Math.round(now() - scanT0) };
+                var list = Object.keys(scanFound).map(function (k) { return k + '（' + (scanFound[k].ms / 1000).toFixed(1) + ' 秒）：' + escapeHtml(scanFound[k].text.slice(0, 40)); });
+                R.t4 = { ok: true, engine: scanEngine, found: scanFound };
+                $('s-out').innerHTML = '用的是：<b>' + escapeHtml(scanEngine) + '</b><br>已识别：<br>' + list.join('<br>') + '<br>可以再换一种码（二维码 / 条码）试试，或点“停止”。';
+                badge('b4', 'ok', '识别到了');
+                renderReport();
+                scanT0 = now();
+              }
+              setTimeout(loop, 200);
+            }).catch(function () { setTimeout(loop, 400); });
+          })();
+        });
+      });
+    }).catch(function (e) { fail4(errText(e)); });
+  };
+  $('s-stop').onclick = function () {
+    stopScan();
+    if (!R.t4) { R.t4 = { ok: false, err: '扫了一段时间没识别出来', engine: scanEngine }; badge('b4', 'bad', '没识别出来'); }
+    renderReport();
+  };
+
+  /* ---------- 测试五：系统选文件按钮 ---------- */
+  var fClickAt = 0;
+  $('f-btn').onclick = function () { stopActive(); fClickAt = Date.now(); $('f-in').value = ''; $('f-in').click(); };
+  $('f-in').onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) { $('f-out').textContent = '没有选到文件。'; return; }
+    var age = f.lastModified ? Math.round((Date.now() - f.lastModified) / 1000) : null;
+    R.t5 = R.t5 || {};
+    R.t5.picked = true; R.t5.type = f.type || '未知'; R.t5.bytes = f.size; R.t5.age = age;
+    $('f-out').innerHTML = '拿到文件：' + escapeHtml(R.t5.type) + '，' + kb(f.size) + (age !== null ? '，文件时间距现在约 <b>' + age + ' 秒</b>（很大说明来自相册的旧照片）' : '') + '<br>请回答上面“弹出时”是哪一种。';
+    badge('b5', 'warn', '待回答');
+    renderReport();
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=fq]'), function (el) {
+    el.onchange = function () {
+      R.t5 = R.t5 || {};
+      R.t5.answer = this.value;
+      badge('b5', this.value.indexOf('相册') >= 0 ? 'warn' : 'ok', this.value.indexOf('相册') >= 0 ? '有相册选项' : '已记录');
+      renderReport();
+    };
+  });
+
+  /* ---------- 报告 ---------- */
+  function line1() {
+    var t = R.t1; if (!t) return '未测';
+    if (t.ok === false) return '❌ ' + t.err;
+    if (t.ok === null) return '⚠️ 能取景（' + t.w + '×' + t.h + '，出画面 ' + t.firstFrameMs + ' 毫秒），还没拍照';
+    return '✅ ' + t.w + '×' + t.h + '，出画面 ' + t.firstFrameMs + ' 毫秒，' + kb(t.bytes) + '，' + (t.track || '') + '；小字能看清：' + ($('p-clear').checked ? '是' : '否或未勾');
+  }
+  function line2() {
+    var t = R.t2; if (!t) return '未测';
+    if (!t.ok) return '❌ ' + t.err;
+    return '✅ ' + t.mime + '，约 ' + t.secs.toFixed(1) + ' 秒，' + kb(t.bytes) + '，录声音：' + yn(t.audio) + '；能回放：' + (t.playable === true ? '是' : t.playable === false ? '否' : '未确认');
+  }
+  function line3() {
+    var t = R.t3; if (!t) return '未测';
+    if (!t.ok) return '❌ ' + t.err;
+    return '✅ 精度约 ' + t.acc + ' 米，耗时 ' + (t.ms / 1000).toFixed(1) + ' 秒';
+  }
+  function line4() {
+    var t = R.t4; if (!t) return '未测';
+    if (!t.ok) return '❌ ' + t.err + (t.engine ? '（' + t.engine + '）' : '');
+    return '✅ ' + t.engine + '：' + Object.keys(t.found).map(function (k) { return k + ' ' + (t.found[k].ms / 1000).toFixed(1) + ' 秒'; }).join('；');
+  }
+  function line5() {
+    var t = R.t5; if (!t) return '未测';
+    var parts = [];
+    if (t.answer) parts.push('弹出时：' + t.answer);
+    if (t.picked) parts.push('拿到 ' + t.type + '，文件时间距现在约 ' + (t.age === null ? '未知' : t.age + ' 秒'));
+    return parts.join('；') || '未测';
+  }
+  function renderReport() {
+    var L = [];
+    L.push('【售后平台 · 真机测试报告】编号 ' + testId + '  ' + fmtTime(new Date()));
+    L.push('手机：' + ($('device').value || '（未填）'));
+    L.push('环境：' + R.env.summary + '｜网络 ' + R.env.conn);
+    L.push('接口：HTTPS 安全环境 ' + yn(R.env.secure) + '｜摄像头 ' + yn(R.env.gum) + '｜录像 ' + yn(R.env.mr) + '（' + R.env.mrTypes + '）｜定位 ' + yn(R.env.geo) + '｜系统扫码 ' + yn(R.env.bd) + '｜文件指纹 ' + yn(R.env.subtle));
+    L.push('1 页面内拍照：' + line1());
+    L.push('2 页面内录像：' + line2());
+    L.push('3 定位：' + line3());
+    L.push('4 页面内扫码：' + line4());
+    L.push('5 系统选文件：' + line5());
+    if (R.errors.length) L.push('页面报错：' + R.errors.slice(-3).join(' / '));
+    L.push('UA：' + R.env.ua);
+    $('report').value = L.join('\n');
+  }
+  $('device').oninput = renderReport;
+  $('r-copy').onclick = function () {
+    renderReport();
+    var text = $('report').value;
+    var done = function () { $('r-out').textContent = '已复制，粘贴发回即可。'; };
+    var fallback = function () {
+      var ta = $('report'); ta.removeAttribute('readonly'); ta.focus(); ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) { /* 部分环境不支持 */ }
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.setAttribute('readonly', 'readonly');
+      $('r-out').textContent = ok ? '已复制，粘贴发回即可。' : '自动复制没成功，请长按文字框全选后复制。';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  };
+
+  window.addEventListener('error', function (e) { R.errors.push((e.message || '脚本错误') + (e.lineno ? ' @' + e.lineno : '')); renderReport(); });
+  window.addEventListener('pagehide', stopActive);
+
+  detectEnv();
+  renderReport();
+})();
+</script>
+</body>
+</html>
